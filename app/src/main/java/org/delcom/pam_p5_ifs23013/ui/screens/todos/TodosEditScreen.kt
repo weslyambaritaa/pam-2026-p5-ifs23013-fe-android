@@ -115,6 +115,7 @@ fun TodosEditScreen(
         title: String,
         description: String,
         isDone: Boolean,
+        urgency: String // Parameter urgency ditambahkan
     ) {
         isLoading = true
 
@@ -123,7 +124,8 @@ fun TodosEditScreen(
             todoId = todoId,
             title = title,
             description = description,
-            isDone = isDone
+            isDone = isDone,
+            urgency = urgency // Kirim urgency ke view model
         )
     }
 
@@ -198,6 +200,7 @@ fun TodosEditUI(
         String,
         String,
         Boolean,
+        String // Parameter urgency ditambahkan
     ) -> Unit
 ) {
     val alertState = remember { mutableStateOf(AlertState()) }
@@ -205,6 +208,10 @@ fun TodosEditUI(
     var dataTitle by remember { mutableStateOf(todo.title) }
     var dataDescription by remember { mutableStateOf(todo.description) }
     var dataIsDone by remember { mutableStateOf(todo.isDone) }
+
+    // State Urgency
+    var dataUrgency by remember { mutableStateOf(todo.urgency) }
+    val urgencyOptions = listOf("Low", "Medium", "High")
 
     Column(
         modifier = Modifier
@@ -238,13 +245,38 @@ fun TodosEditUI(
             ),
         )
 
+        // Pilihan Tingkat Urgensi
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Tingkat Urgensi",
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                urgencyOptions.forEach { option ->
+                    RadioButton(
+                        selected = (dataUrgency == option),
+                        onClick = { dataUrgency = option }
+                    )
+                    Text(text = option, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+            }
+        }
+
         // Is Done
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = "Is Done?",
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodyMedium
             )
 
             Row(
@@ -254,7 +286,7 @@ fun TodosEditUI(
                     selected = dataIsDone,
                     onClick = { dataIsDone = true }
                 )
-                Text("Yes")
+                Text("Yes", color = MaterialTheme.colorScheme.onPrimaryContainer)
 
                 Spacer(modifier = Modifier.width(16.dp))
 
@@ -262,7 +294,7 @@ fun TodosEditUI(
                     selected = !dataIsDone,
                     onClick = { dataIsDone = false }
                 )
-                Text("No")
+                Text("No", color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
 
@@ -325,7 +357,8 @@ fun TodosEditUI(
                 onSave(
                     dataTitle,
                     dataDescription,
-                    dataIsDone
+                    dataIsDone,
+                    dataUrgency // Kirim data urgency ke fungsi onSave
                 )
             },
             modifier = Modifier

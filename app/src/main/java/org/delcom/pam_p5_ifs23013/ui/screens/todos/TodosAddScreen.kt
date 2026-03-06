@@ -4,11 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +73,6 @@ fun TodosAddScreen(
 
     LaunchedEffect(Unit) {
         // Reset status todo action
-
         if(uiStateAuth.auth !is AuthUIState.Success){
             RouteHelper.to(
                 navController,
@@ -88,6 +90,7 @@ fun TodosAddScreen(
     fun onSave(
         title: String,
         description: String,
+        urgency: String // Parameter baru untuk urgensi
     ) {
         if(authToken.value == null){
             return
@@ -98,12 +101,14 @@ fun TodosAddScreen(
         tmpTodo = ResponseTodoData(
             title = title,
             description = description,
+            urgency = urgency
         )
 
         todoViewModel.postTodo(
             authToken = authToken.value!!,
             title = title,
             description = description,
+            urgency = urgency // Kirim urgensi ke view model
         )
     }
 
@@ -171,13 +176,19 @@ fun TodosAddUI(
     tmpTodo: ResponseTodoData?,
     onSave: (
         String,
-        String
+        String,
+        String // Parameter urgensi
     ) -> Unit
 ) {
     val alertState = remember { mutableStateOf(AlertState()) }
 
     var dataTitle by remember { mutableStateOf(tmpTodo?.title ?: "") }
     var dataDescription by remember { mutableStateOf(tmpTodo?.description ?: "") }
+
+    // State dan Opsi untuk Urgensi
+    var dataUrgency by remember { mutableStateOf(tmpTodo?.urgency ?: "Low") }
+    val urgencyOptions = listOf("Low", "Medium", "High")
+    var urgency by remember { mutableStateOf(urgencyOptions[0]) }
 
     Column(
         modifier = Modifier
@@ -210,6 +221,30 @@ fun TodosAddUI(
                 imeAction = ImeAction.Done
             ),
         )
+
+        // Pilihan Tingkat Urgensi
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Tingkat Urgensi",
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                urgencyOptions.forEach { option ->
+                    RadioButton(
+                        selected = (dataUrgency == option),
+                        onClick = { dataUrgency = option }
+                    )
+                    Text(text = option, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+            }
+        }
 
         // Description
         OutlinedTextField(
@@ -267,9 +302,11 @@ fun TodosAddUI(
                     return@FloatingActionButton
                 }
 
+                // Simpan bersama data urgensi
                 onSave(
                     dataTitle,
-                    dataDescription
+                    dataDescription,
+                    dataUrgency
                 )
             },
             modifier = Modifier

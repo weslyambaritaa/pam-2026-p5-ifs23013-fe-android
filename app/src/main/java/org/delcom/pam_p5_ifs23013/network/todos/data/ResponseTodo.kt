@@ -4,7 +4,17 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ResponseTodos (
-    val todos: List<ResponseTodoData>
+    val todos: List<ResponseTodoData>,
+    val total: Long = 0,
+    val page: Int = 1,
+    val perPage: Int = 10
+)
+
+@Serializable
+data class ResponseTodoStats (
+    val total: Long = 0,
+    val completed: Long = 0,
+    val incomplete: Long = 0
 )
 
 @Serializable
@@ -20,6 +30,7 @@ data class ResponseTodoData(
     val description: String,
     val isDone: Boolean = false,
     val cover: String? = null,
+    val urgency: String = "Low",
     val createdAt: String = "",
     var updatedAt: String = ""
 )

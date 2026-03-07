@@ -1,36 +1,112 @@
 package org.delcom.pam_p5_ifs23013.network.todos.service
 
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import org.delcom.pam_p5_ifs23013.network.data.ResponseMessage
-import org.delcom.pam_p5_ifs23013.network.todos.data.*
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthLogin
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthLogout
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthRefreshToken
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthRegister
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestTodo
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChange
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChangePassword
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseAuthLogin
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseAuthRegister
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodo
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoAdd
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoSummary // [NEW] Import class Summary
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodos
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseUser
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseUserData
 
 interface ITodoRepository {
+
+    // ----------------------------------
     // Auth
-    suspend fun postRegister(request: RequestAuthRegister): ResponseMessage<ResponseAuthRegister?>
-    suspend fun postLogin(request: RequestAuthLogin): ResponseMessage<ResponseAuthLogin?>
-    suspend fun postLogout(request: RequestAuthLogout): ResponseMessage<String?>
-    suspend fun postRefreshToken(request: RequestAuthRefreshToken): ResponseMessage<ResponseAuthLogin?>
+    // ----------------------------------
 
+    suspend fun postRegister(
+        request: RequestAuthRegister
+    ): ResponseMessage<ResponseAuthRegister?>
+
+    suspend fun postLogin(
+        request: RequestAuthLogin
+    ): ResponseMessage<ResponseAuthLogin?>
+
+    suspend fun postLogout(
+        request: RequestAuthLogout
+    ): ResponseMessage<String?>
+
+    suspend fun postRefreshToken(
+        request: RequestAuthRefreshToken
+    ): ResponseMessage<ResponseAuthLogin?>
+
+    // ----------------------------------
     // Users
-    suspend fun getUserMe(authToken: String): ResponseMessage<ResponseUser?>
-    suspend fun putUserMe(authToken: String, request: RequestUserChange): ResponseMessage<String?>
-    suspend fun putUserMePassword(authToken: String, request: RequestUserChangePassword): ResponseMessage<String?>
-    suspend fun putUserMePhoto(authToken: String, file: MultipartBody.Part): ResponseMessage<String?>
+    // ----------------------------------
 
+    suspend fun getUserMe(
+        authToken: String
+    ): ResponseMessage<ResponseUser?>
+
+    suspend fun putUserMe(
+        authToken: String,
+        request: RequestUserChange
+    ): ResponseMessage<String?>
+
+    suspend fun putUserMePassword(
+        authToken: String,
+        request: RequestUserChangePassword
+    ): ResponseMessage<String?>
+
+    suspend fun putUserMePhoto(
+        authToken: String,
+        file: MultipartBody.Part
+    ): ResponseMessage<String?>
+
+    // ----------------------------------
     // Todos
+    // ----------------------------------
+
+    // [MODIFIED] Tambahan parameter untuk pagination dan filter
     suspend fun getTodos(
         authToken: String,
         search: String? = null,
-        page: Int = 1,
-        perPage: Int = 10,
-        isDone: Boolean? = null,
+        page: Int? = null,
+        perPage: Int? = null,
+        filter: String? = null,
         urgency: String? = null
     ): ResponseMessage<ResponseTodos?>
 
-    suspend fun getTodoStats(token: String): ResponseMessage<ResponseTodoStats?>
-    suspend fun postTodo(authToken: String, request: RequestTodo): ResponseMessage<ResponseTodoAdd?>
-    suspend fun getTodoById(authToken: String, todoId: String): ResponseMessage<ResponseTodo?>
-    suspend fun putTodo(authToken: String, todoId: String, request: RequestTodo): ResponseMessage<String?>
-    suspend fun putTodoCover(authToken: String, todoId: String, file: MultipartBody.Part): ResponseMessage<String?>
-    suspend fun deleteTodo(authToken: String, todoId: String): ResponseMessage<String?>
+    // [NEW] Fungsi untuk mengambil summary data
+    suspend fun getTodosSummary(
+        authToken: String
+    ): ResponseMessage<ResponseTodoSummary?>
+
+    suspend fun postTodo(
+        authToken: String,
+        request: RequestTodo
+    ): ResponseMessage<ResponseTodoAdd?>
+
+    suspend fun getTodoById(
+        authToken: String,
+        todoId: String
+    ): ResponseMessage<ResponseTodo?>
+
+    suspend fun putTodo(
+        authToken: String,
+        todoId: String,
+        request: RequestTodo
+    ): ResponseMessage<String?>
+
+    suspend fun putTodoCover(
+        authToken: String,
+        todoId: String,
+        file: MultipartBody.Part
+    ): ResponseMessage<String?>
+
+    suspend fun deleteTodo(
+        authToken: String,
+        todoId: String
+    ): ResponseMessage<String?>
 }

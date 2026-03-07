@@ -7,8 +7,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -395,10 +398,12 @@ fun TodosDetailUI(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Column(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Badge Status
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -419,6 +424,32 @@ fun TodosDetailUI(
                             MaterialTheme.colorScheme.onSecondaryContainer
                         else
                             MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // [NEW] Badge Urgensi (SUDAH DIPERBAIKI)
+                val safeUrgency = todo.urgency ?: "low" // Mencegah null
+
+                val (urgencyColor, urgencyTextColor) = when (safeUrgency.lowercase()) {
+                    "high" -> Pair(Color(0xFFFFCDD2), Color(0xFFC62828))
+                    "medium" -> Pair(Color(0xFFFFE0B2), Color(0xFFEF6C00))
+                    else -> Pair(Color(0xFFE0E0E0), Color(0xFF424242))
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(urgencyColor)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Urgensi: ${safeUrgency.replaceFirstChar { it.uppercase() }}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = urgencyTextColor
                     )
                 }
             }

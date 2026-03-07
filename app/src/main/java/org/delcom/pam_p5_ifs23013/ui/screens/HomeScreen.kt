@@ -1,5 +1,6 @@
 package org.delcom.pam_p5_ifs23013.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import org.delcom.pam_p5_ifs23013.helper.ConstHelper
 import org.delcom.pam_p5_ifs23013.helper.RouteHelper
-import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoStats
 import org.delcom.pam_p5_ifs23013.ui.components.BottomNavComponent
 import org.delcom.pam_p5_ifs23013.ui.components.LoadingUI
 import org.delcom.pam_p5_ifs23013.ui.components.StatusCard
@@ -45,7 +45,7 @@ import org.delcom.pam_p5_ifs23013.ui.viewmodels.AuthActionUIState
 import org.delcom.pam_p5_ifs23013.ui.viewmodels.AuthLogoutUIState
 import org.delcom.pam_p5_ifs23013.ui.viewmodels.AuthUIState
 import org.delcom.pam_p5_ifs23013.ui.viewmodels.AuthViewModel
-import org.delcom.pam_p5_ifs23013.ui.viewmodels.StatsUIState
+import org.delcom.pam_p5_ifs23013.ui.viewmodels.TodoSummaryUIState // [NEW] Import state untuk Summary
 import org.delcom.pam_p5_ifs23013.ui.viewmodels.TodoViewModel
 
 @Composable
@@ -54,19 +54,27 @@ fun HomeScreen(
     authViewModel: AuthViewModel,
     todoViewModel: TodoViewModel
 ) {
+    // Ambil data dari viewmodel
     val uiStateAuth by authViewModel.uiState.collectAsState()
-    val uiStateTodo by todoViewModel.uiState.collectAsState()
+    val uiStateTodo by todoViewModel.uiState.collectAsState() // [NEW] State Todo
 
     var isLoading by remember { mutableStateOf(false) }
     var isFreshToken by remember { mutableStateOf(false) }
     var authToken by remember { mutableStateOf<String?>(null) }
-    var stats by remember { mutableStateOf<ResponseTodoStats?>(null) }
+
+    // [NEW] Variabel state untuk menampung jumlah summary
+    var totalTodos by remember { mutableStateOf(0L) }
+    var doneTodos by remember { mutableStateOf(0L) }
+    var pendingTodos by remember { mutableStateOf(0L) }
 
     LaunchedEffect(Unit) {
         if (isLoading) return@LaunchedEffect
+
         isLoading = true
         isFreshToken = true
+
         uiStateAuth.authLogout = AuthLogoutUIState.Loading
+
         authViewModel.loadTokenFromPreferences()
     }
 
@@ -76,7 +84,9 @@ fun HomeScreen(
     }
 
     LaunchedEffect(uiStateAuth.auth) {
-        if (!isLoading) return@LaunchedEffect
+        if (!isLoading) {
+            return@LaunchedEffect
+        }
 
         if (uiStateAuth.auth !is AuthUIState.Loading) {
             if (uiStateAuth.auth is AuthUIState.Success) {
@@ -89,8 +99,7 @@ fun HomeScreen(
                     if (authToken != newToken) {
                         authToken = (uiStateAuth.auth as AuthUIState.Success).data.authToken
                     }
-                    // Mulai panggil Stats API di sini
-                    todoViewModel.getTodoStats(authToken!!)
+                    isLoading = false
                 }
             } else {
                 onLogout("")
@@ -98,18 +107,30 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(uiStateTodo.stats) {
-        if (uiStateTodo.stats is StatsUIState.Success) {
-            stats = (uiStateTodo.stats as StatsUIState.Success).data
-            isLoading = false
-        } else if (uiStateTodo.stats is StatsUIState.Error) {
-            isLoading = false
+    // [NEW] Panggil API Summary saat authToken sudah tersedia
+    LaunchedEffect(authToken) {
+        authToken?.let { token ->
+            todoViewModel.getTodosSummary(token)
+        }
+    }
+
+    // [NEW] Tangkap perubahan data Summary dari API dan perbarui UI
+    LaunchedEffect(uiStateTodo.summary) {
+        if (uiStateTodo.summary is TodoSummaryUIState.Success) {
+            val summaryData = (uiStateTodo.summary as TodoSummaryUIState.Success).data
+            totalTodos = summaryData.total
+            doneTodos = summaryData.selesai
+            pendingTodos = summaryData.belumSelesai
         }
     }
 
     LaunchedEffect(uiStateAuth.authLogout) {
         if (uiStateAuth.authLogout !is AuthLogoutUIState.Loading) {
-            RouteHelper.to(navController, ConstHelper.RouteNames.AuthLogin.path, true)
+            RouteHelper.to(
+                navController,
+                ConstHelper.RouteNames.AuthLogin.path,
+                true
+            )
         }
     }
 
@@ -118,31 +139,71 @@ fun HomeScreen(
         return
     }
 
+    // Menu Top App Bar
     val menuItems = listOf(
-        TopAppBarMenuItem(text = "Profile", icon = Icons.Filled.Person, route = ConstHelper.RouteNames.Profile.path),
-        TopAppBarMenuItem(text = "Logout", icon = Icons.AutoMirrored.Filled.Logout, route = null, onClick = { onLogout(authToken ?: "") })
+        TopAppBarMenuItem(
+            text = "Profile",
+            icon = Icons.Filled.Person,
+            route = ConstHelper.RouteNames.Profile.path
+        ),
+        TopAppBarMenuItem(
+            text = "Logout",
+            icon = Icons.AutoMirrored.Filled.Logout,
+            route = null,
+            onClick = {
+                onLogout(authToken ?: "")
+            }
+        )
     )
 
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        TopAppBarComponent(navController = navController, title = "Home", showBackButton = false, customMenuItems = menuItems)
-        Box(modifier = Modifier.weight(1f)) {
-            HomeUI(stats)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Top App Bar
+        TopAppBarComponent(
+            navController = navController,
+            title = "Home",
+            showBackButton = false,
+            customMenuItems = menuItems
+        )
+        // Content
+        Box(
+            modifier = Modifier
+                .weight(1f)
+        ) {
+            // [MODIFIED] Pass data dinamis ke fungsi HomeUI
+            HomeUI(
+                totalTodos = totalTodos,
+                doneTodos = doneTodos,
+                pendingTodos = pendingTodos
+            )
         }
+        // Bottom Nav
         BottomNavComponent(navController = navController)
     }
 }
 
 @Composable
-fun HomeUI(stats: ResponseTodoStats?) {
-    val totalTodos = stats?.total ?: 0
-    val doneTodos = stats?.completed ?: 0
-    val pendingTodos = stats?.incomplete ?: 0
-
-    Column(modifier = Modifier.padding(top = 16.dp)) {
+fun HomeUI(
+    totalTodos: Long = 0,
+    doneTodos: Long = 0,
+    pendingTodos: Long = 0
+) {
+    Column(
+        modifier = Modifier.padding(top = 16.dp)
+    )
+    {
+        // Header App
         Card(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
         ) {
             Text(
                 text = "📋 My Todos",
@@ -150,19 +211,42 @@ fun HomeUI(stats: ResponseTodoStats?) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(20.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // Quick Status Cards
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            StatusCard(title = "Total", value = totalTodos.toString(), icon = Icons.AutoMirrored.Filled.List)
-            StatusCard(title = "Selesai", value = doneTodos.toString(), icon = Icons.Default.CheckCircle)
-            StatusCard(title = "Belum", value = pendingTodos.toString(), icon = Icons.Default.Schedule)
+
+            // Total Todos
+            StatusCard(
+                title = "Total",
+                value = totalTodos.toString(),
+                icon = Icons.AutoMirrored.Filled.List
+            )
+
+            // Selesai
+            StatusCard(
+                title = "Selesai",
+                value = doneTodos.toString(),
+                icon = Icons.Default.CheckCircle
+            )
+
+            // Belum
+            StatusCard(
+                title = "Belum",
+                value = pendingTodos.toString(),
+                icon = Icons.Default.Schedule
+            )
         }
     }
 }
@@ -171,6 +255,10 @@ fun HomeUI(stats: ResponseTodoStats?) {
 @Composable
 fun PreviewHomeUI() {
     DelcomTheme {
-        HomeUI(ResponseTodoStats(10, 5, 5))
+        HomeUI(
+            totalTodos = 10,
+            doneTodos = 4,
+            pendingTodos = 6
+        )
     }
 }

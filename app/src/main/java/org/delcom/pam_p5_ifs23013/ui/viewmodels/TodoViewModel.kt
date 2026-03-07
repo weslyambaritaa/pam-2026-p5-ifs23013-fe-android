@@ -1,5 +1,6 @@
 package org.delcom.pam_p5_ifs23013.ui.viewmodels
 
+import android.util.Log
 import androidx.annotation.Keep
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,11 +10,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
-import org.delcom.pam_p5_ifs23013.network.todos.data.RequestTodo
+import okhttp3.RequestBody
 import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChange
 import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChangePassword
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestTodo
 import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoData
-import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoStats
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoSummaryData // [NEW] Import untuk summary
 import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseUserData
 import org.delcom.pam_p5_ifs23013.network.todos.service.ITodoRepository
 import javax.inject.Inject
@@ -25,15 +27,16 @@ sealed interface ProfileUIState {
 }
 
 sealed interface TodosUIState {
-    data class Success(val data: List<ResponseTodoData>, val isLastPage: Boolean) : TodosUIState
+    data class Success(val data: List<ResponseTodoData>) : TodosUIState
     data class Error(val message: String) : TodosUIState
     object Loading : TodosUIState
 }
 
-sealed interface StatsUIState {
-    data class Success(val data: ResponseTodoStats) : StatsUIState
-    data class Error(val message: String) : StatsUIState
-    object Loading : StatsUIState
+// [NEW] Sealed interface untuk menangani state dari Summary Todo
+sealed interface TodoSummaryUIState {
+    data class Success(val data: ResponseTodoSummaryData) : TodoSummaryUIState
+    data class Error(val message: String) : TodoSummaryUIState
+    object Loading : TodoSummaryUIState
 }
 
 sealed interface TodoUIState {
@@ -51,14 +54,15 @@ sealed interface TodoActionUIState {
 data class UIStateTodo(
     val profile: ProfileUIState = ProfileUIState.Loading,
     val todos: TodosUIState = TodosUIState.Loading,
-    val stats: StatsUIState = StatsUIState.Loading,
+    val summary: TodoSummaryUIState = TodoSummaryUIState.Loading, // [NEW] State untuk summary
     var todo: TodoUIState = TodoUIState.Loading,
     var todoAdd: TodoActionUIState = TodoActionUIState.Loading,
     var todoChange: TodoActionUIState = TodoActionUIState.Loading,
     var todoDelete: TodoActionUIState = TodoActionUIState.Loading,
     var todoChangeCover: TodoActionUIState = TodoActionUIState.Loading,
-    var userChange: TodoActionUIState = TodoActionUIState.Loading,
-    var userPhotoChange: TodoActionUIState = TodoActionUIState.Loading
+    var profileChange: TodoActionUIState = TodoActionUIState.Loading,
+    var passwordChange: TodoActionUIState = TodoActionUIState.Loading,
+    var photoChange: TodoActionUIState = TodoActionUIState.Loading
 )
 
 @HiltViewModel
@@ -69,137 +73,58 @@ class TodoViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(UIStateTodo())
     val uiState = _uiState.asStateFlow()
 
-    // Pagination Variables
-    private var currentPage = 1
-    private val perPage = 10
-    private var isLastPage = false
-    private var _todosList = mutableListOf<ResponseTodoData>()
-
-    // Filter Variables
-    private var currentSearch: String? = null
-    private var currentIsDone: Boolean? = null
-    private var currentUrgency: String? = null
-    private var isLoadingPagination = false
-
     fun getProfile(authToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(profile = ProfileUIState.Loading) }
-            _uiState.update { state ->
+            _uiState.update {
+                it.copy(
+                    profile = ProfileUIState.Loading
+                )
+            }
+            _uiState.update { it ->
                 val tmpState = runCatching {
                     repository.getUserMe(authToken)
                 }.fold(
-                    onSuccess = { if (it.status == "success") ProfileUIState.Success(it.data!!.user) else ProfileUIState.Error(it.message) },
-                    onFailure = { ProfileUIState.Error(it.message ?: "Unknown error") }
-                )
-                state.copy(profile = tmpState)
-            }
-        }
-    }
-
-    fun putUserMe(authToken: String, name: String, username: String, about: String?) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(userChange = TodoActionUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.putUserMe(authToken, RequestUserChange(name, username, about))
-                }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
-                )
-                state.copy(userChange = tmpState)
-            }
-        }
-    }
-
-    // Tambahan Fitur Update Password
-    fun putUserMePassword(authToken: String, password: String, newPassword: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(userChange = TodoActionUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.putUserMePassword(authToken, RequestUserChangePassword(newPassword, password))
-                }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
-                )
-                state.copy(userChange = tmpState)
-            }
-        }
-    }
-
-    fun putUserMePhoto(authToken: String, file: MultipartBody.Part) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(userPhotoChange = TodoActionUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.putUserMePhoto(authToken, file)
-                }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
-                )
-                state.copy(userPhotoChange = tmpState)
-            }
-        }
-    }
-
-    fun getTodoStats(authToken: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(stats = StatsUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.getTodoStats(authToken)
-                }.fold(
                     onSuccess = {
-                        // Perbaikan: unpack response message
-                        if (it.status == "success" && it.data != null) {
-                            StatsUIState.Success(it.data)
+                        if (it.status == "success") {
+                            ProfileUIState.Success(it.data!!.user)
                         } else {
-                            StatsUIState.Error(it.message)
+                            ProfileUIState.Error(it.message)
                         }
                     },
-                    onFailure = { StatsUIState.Error(it.message ?: "Unknown error") }
+                    onFailure = {
+                        ProfileUIState.Error(it.message ?: "Unknown error")
+                    }
                 )
-                state.copy(stats = tmpState)
+
+                it.copy(
+                    profile = tmpState
+                )
             }
         }
     }
 
-    // Refresh atau Inisiasi Load
+    // [MODIFIED] Tambahkan parameter untuk filter dan pagination
     fun getAllTodos(
         authToken: String,
         search: String? = null,
-        isDone: Boolean? = null,
-        urgency: String? = null,
-        isRefresh: Boolean = true
+        page: Int? = null,
+        perPage: Int? = null,
+        filter: String? = null,
+        urgency: String? = null
     ) {
-        if (isRefresh) {
-            currentPage = 1
-            isLastPage = false
-            _todosList.clear()
-            currentSearch = search
-            currentIsDone = isDone
-            currentUrgency = urgency
-        }
-
-        if (isLoadingPagination || isLastPage) return
-
         viewModelScope.launch {
-            if (isRefresh) _uiState.update { it.copy(todos = TodosUIState.Loading) }
-            isLoadingPagination = true
-
-            _uiState.update { state ->
+            _uiState.update {
+                it.copy(
+                    todos = TodosUIState.Loading
+                )
+            }
+            _uiState.update { it ->
                 val tmpState = runCatching {
-                    repository.getTodos(authToken, currentSearch, currentPage, perPage, currentIsDone, currentUrgency)
+                    repository.getTodos(authToken, search, page, perPage, filter, urgency)
                 }.fold(
                     onSuccess = {
                         if (it.status == "success") {
-                            val newTodos = it.data!!.todos
-                            if (newTodos.size < perPage) {
-                                isLastPage = true
-                            }
-                            _todosList.addAll(newTodos)
-                            currentPage++
-                            TodosUIState.Success(_todosList.toList(), isLastPage)
+                            TodosUIState.Success(it.data!!.todos)
                         } else {
                             TodosUIState.Error(it.message)
                         }
@@ -208,29 +133,98 @@ class TodoViewModel @Inject constructor(
                         TodosUIState.Error(it.message ?: "Unknown error")
                     }
                 )
-                isLoadingPagination = false
-                state.copy(todos = tmpState)
+
+                it.copy(
+                    todos = tmpState
+                )
             }
         }
     }
 
-    // Memuat page selanjutnya saat discroll kebawah
-    fun loadNextPage(authToken: String) {
-        if (!isLastPage && !isLoadingPagination) {
-            getAllTodos(authToken, currentSearch, currentIsDone, currentUrgency, false)
+    // [NEW] Fungsi untuk mengambil data Summary dari backend
+    fun getTodosSummary(authToken: String) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    summary = TodoSummaryUIState.Loading
+                )
+            }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.getTodosSummary(authToken)
+                }.fold(
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoSummaryUIState.Success(it.data!!.summary)
+                        } else {
+                            TodoSummaryUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoSummaryUIState.Error(it.message ?: "Unknown error")
+                    }
+                )
+
+                it.copy(
+                    summary = tmpState
+                )
+            }
         }
     }
 
-    fun postTodo(authToken: String, title: String, description: String, urgency: String) {
+    // [MODIFIED] Tambahkan parameter file (opsional/nullable)
+    fun postTodo(
+        authToken: String,
+        title: String,
+        description: String,
+        urgency: String = "low",
+        file: MultipartBody.Part? = null
+    ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(todoAdd = TodoActionUIState.Loading) }
+            _uiState.update {
+                it.copy(todoAdd = TodoActionUIState.Loading)
+            }
             _uiState.update { state ->
                 val tmpState = runCatching {
-                    repository.postTodo(authToken, RequestTodo(title, description, false, urgency))
+                    // Langkah 1: Kirim data teks Todo
+                    val response = repository.postTodo(
+                        authToken = authToken,
+                        RequestTodo(
+                            title = title,
+                            description = description,
+                            urgency = urgency
+                        )
+                    )
+
+                    // Langkah 2: Jika berhasil buat Todo DAN ada file foto, langsung upload cover-nya
+                    if (response.status == "success" && file != null) {
+                        // AMAN: Mengambil ID Todo yang baru dibuat.
+                        // (Asumsi data class ResponseTodoAdd memiliki struktur: val todo: ResponseTodoData)
+                        val newTodoId = response.data?.todoId
+
+                        if (newTodoId != null) {
+                            repository.putTodoCover(
+                                authToken = authToken,
+                                todoId = newTodoId,
+                                file = file
+                            )
+                        }
+                    }
+
+                    response // Kembalikan response awal
                 }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoActionUIState.Success(it.message)
+                        } else {
+                            TodoActionUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoActionUIState.Error(it.message ?: "Unknown error")
+                    }
                 )
+
                 state.copy(todoAdd = tmpState)
             }
         }
@@ -238,74 +232,196 @@ class TodoViewModel @Inject constructor(
 
     fun getTodoById(authToken: String, todoId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(todo = TodoUIState.Loading) }
-            _uiState.update { state ->
+            _uiState.update {
+                it.copy(
+                    todo = TodoUIState.Loading
+                )
+            }
+            _uiState.update { it ->
                 val tmpState = runCatching {
                     repository.getTodoById(authToken, todoId)
                 }.fold(
-                    onSuccess = { if (it.status == "success") TodoUIState.Success(it.data!!.todo) else TodoUIState.Error(it.message) },
-                    onFailure = { TodoUIState.Error(it.message ?: "Unknown error") }
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoUIState.Success(it.data!!.todo)
+                        } else {
+                            TodoUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoUIState.Error(it.message ?: "Unknown error")
+                    }
                 )
-                state.copy(todo = tmpState)
+
+                it.copy(
+                    todo = tmpState
+                )
             }
         }
     }
 
-    fun putTodo(authToken: String, todoId: String, title: String, description: String, isDone: Boolean, urgency: String) {
+    fun putTodo(
+        authToken: String,
+        todoId: String,
+        title: String,
+        description: String,
+        isDone: Boolean,
+        urgency: String = "low" // [NEW] Parameter urgensi ditambahkan
+    ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(todoChange = TodoActionUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.putTodo(authToken, todoId, RequestTodo(title, description, isDone, urgency))
-                }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+            _uiState.update {
+                it.copy(
+                    todoChange = TodoActionUIState.Loading
                 )
-                state.copy(todoChange = tmpState)
+            }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.putTodo(
+                        authToken = authToken,
+                        todoId = todoId,
+                        RequestTodo(
+                            title = title,
+                            description = description,
+                            isDone = isDone,
+                            urgency = urgency // [NEW] Kirim ke request
+                        )
+                    )
+                }.fold(
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoActionUIState.Success(it.message)
+                        } else {
+                            TodoActionUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoActionUIState.Error(it.message ?: "Unknown error")
+                    }
+                )
+
+                it.copy(
+                    todoChange = tmpState
+                )
             }
         }
     }
 
-    fun putTodoCover(authToken: String, todoId: String, file: MultipartBody.Part) {
+    fun putTodoCover(
+        authToken: String,
+        todoId: String,
+        file: MultipartBody.Part
+    ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(todoChangeCover = TodoActionUIState.Loading) }
-            _uiState.update { state ->
+            _uiState.update {
+                it.copy(
+                    todoChangeCover = TodoActionUIState.Loading
+                )
+            }
+            _uiState.update { it ->
                 val tmpState = runCatching {
-                    repository.putTodoCover(authToken, todoId, file)
+                    repository.putTodoCover(
+                        authToken = authToken,
+                        todoId = todoId,
+                        file = file
+                    )
+                }.fold(
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoActionUIState.Success(it.message)
+                        } else {
+                            TodoActionUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoActionUIState.Error(it.message ?: "Unknown error")
+                    }
+                )
+
+                it.copy(
+                    todoChangeCover = tmpState
+                )
+            }
+        }
+    }
+
+    fun putUserMe(authToken: String, name: String, username: String, about: String?) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(profileChange = TodoActionUIState.Loading) }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.putUserMe(authToken, RequestUserChange(name, username, about))
                 }.fold(
                     onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
                     onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
                 )
-                state.copy(todoChangeCover = tmpState)
+                it.copy(profileChange = tmpState)
             }
         }
     }
+
+    fun putUserMePassword(authToken: String, password: String, newPassword: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(passwordChange = TodoActionUIState.Loading) }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.putUserMePassword(authToken, RequestUserChangePassword(newPassword, password))
+                }.fold(
+                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
+                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+                )
+                it.copy(passwordChange = tmpState)
+            }
+        }
+    }
+
+    fun putUserMePhoto(authToken: String, file: MultipartBody.Part) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(photoChange = TodoActionUIState.Loading) }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.putUserMePhoto(authToken, file)
+                }.fold(
+                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
+                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+                )
+                it.copy(photoChange = tmpState)
+            }
+        }
+    }
+
+
 
     fun deleteTodo(authToken: String, todoId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(todoDelete = TodoActionUIState.Loading) }
-            _uiState.update { state ->
-                val tmpState = runCatching {
-                    repository.deleteTodo(authToken, todoId)
-                }.fold(
-                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
-                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+            _uiState.update {
+                it.copy(
+                    todoDelete = TodoActionUIState.Loading
                 )
-                state.copy(todoDelete = tmpState)
+            }
+            _uiState.update { it ->
+                val tmpState = runCatching {
+                    repository.deleteTodo(
+                        authToken = authToken,
+                        todoId = todoId
+                    )
+                }.fold(
+                    onSuccess = {
+                        if (it.status == "success") {
+                            TodoActionUIState.Success(it.message)
+                        } else {
+                            TodoActionUIState.Error(it.message)
+                        }
+                    },
+                    onFailure = {
+                        TodoActionUIState.Error(it.message ?: "Unknown error")
+                    }
+                )
+
+                it.copy(
+                    todoDelete = tmpState
+                )
             }
         }
     }
-
-    fun resetActionStates() {
-        _uiState.update {
-            it.copy(
-                todoAdd = TodoActionUIState.Loading,
-                todoChange = TodoActionUIState.Loading,
-                todoDelete = TodoActionUIState.Loading,
-                todoChangeCover = TodoActionUIState.Loading,
-                userChange = TodoActionUIState.Loading,
-                userPhotoChange = TodoActionUIState.Loading
-            )
-        }
-    }
 }
+

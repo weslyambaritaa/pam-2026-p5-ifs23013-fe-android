@@ -7,5 +7,7 @@ data class RequestTodo (
     val title: String,
     val description: String,
     val isDone: Boolean = false,
-    val urgency: String = "Low"
+
+    // [NEW] Tambahan properti untuk mengirimkan data level urgensi ke server
+    val urgency: String = "low"
 )

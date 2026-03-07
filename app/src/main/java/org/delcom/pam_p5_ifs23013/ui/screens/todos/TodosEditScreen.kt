@@ -1,6 +1,7 @@
 package org.delcom.pam_p5_ifs23013.ui.screens.todos
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -110,12 +114,12 @@ fun TodosEditScreen(
         }
     }
 
-    // Simpan perubahan data
+    // [MODIFIED] Menambahkan parameter urgency pada fungsi onSave
     fun onSave(
         title: String,
         description: String,
         isDone: Boolean,
-        urgency: String // Parameter urgency ditambahkan
+        urgency: String // [NEW]
     ) {
         isLoading = true
 
@@ -125,7 +129,7 @@ fun TodosEditScreen(
             title = title,
             description = description,
             isDone = isDone,
-            urgency = urgency // Kirim urgency ke view model
+            urgency = urgency // [NEW] Teruskan ke ViewModel
         )
     }
 
@@ -200,7 +204,7 @@ fun TodosEditUI(
         String,
         String,
         Boolean,
-        String // Parameter urgency ditambahkan
+        String // [NEW] Parameter urgency
     ) -> Unit
 ) {
     val alertState = remember { mutableStateOf(AlertState()) }
@@ -209,9 +213,8 @@ fun TodosEditUI(
     var dataDescription by remember { mutableStateOf(todo.description) }
     var dataIsDone by remember { mutableStateOf(todo.isDone) }
 
-    // State Urgency
-    var dataUrgency by remember { mutableStateOf(todo.urgency) }
-    val urgencyOptions = listOf("Low", "Medium", "High")
+    // [NEW] State untuk menyimpan tingkat urgensi yang sedang diedit
+    var dataUrgency by remember { mutableStateOf(todo.urgency.ifEmpty { "low" }) }
 
     Column(
         modifier = Modifier
@@ -245,59 +248,6 @@ fun TodosEditUI(
             ),
         )
 
-        // Pilihan Tingkat Urgensi
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Tingkat Urgensi",
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                urgencyOptions.forEach { option ->
-                    RadioButton(
-                        selected = (dataUrgency == option),
-                        onClick = { dataUrgency = option }
-                    )
-                    Text(text = option, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-            }
-        }
-
-        // Is Done
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Is Done?",
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(
-                    selected = dataIsDone,
-                    onClick = { dataIsDone = true }
-                )
-                Text("Yes", color = MaterialTheme.colorScheme.onPrimaryContainer)
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                RadioButton(
-                    selected = !dataIsDone,
-                    onClick = { dataIsDone = false }
-                )
-                Text("No", color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
-
         // Deskripsi
         OutlinedTextField(
             value = dataDescription,
@@ -325,6 +275,72 @@ fun TodosEditUI(
             maxLines = 5,
             minLines = 3
         )
+
+        // Is Done
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Is Done?",
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(
+                    selected = dataIsDone,
+                    onClick = { dataIsDone = true }
+                )
+                Text("Yes")
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                RadioButton(
+                    selected = !dataIsDone,
+                    onClick = { dataIsDone = false }
+                )
+                Text("No")
+            }
+        }
+
+        // [NEW] Tingkat Urgensi
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Tingkat Urgensi",
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+
+            val urgencyOptions = listOf("low", "medium", "high")
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                urgencyOptions.forEach { option ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { dataUrgency = option }
+                            .padding(end = 8.dp)
+                    ) {
+                        RadioButton(
+                            selected = dataUrgency == option,
+                            onClick = { dataUrgency = option }
+                        )
+                        Text(
+                            text = option.replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(64.dp))
     }
@@ -354,11 +370,12 @@ fun TodosEditUI(
                     return@FloatingActionButton
                 }
 
+                // [MODIFIED] Sertakan dataUrgency saat menyimpan
                 onSave(
                     dataTitle,
                     dataDescription,
                     dataIsDone,
-                    dataUrgency // Kirim data urgency ke fungsi onSave
+                    dataUrgency
                 )
             },
             modifier = Modifier
@@ -402,10 +419,5 @@ fun TodosEditUI(
 @Preview(showBackground = true, name = "Light Mode")
 @Composable
 fun PreviewTodosEditUI() {
-//    DelcomTheme {
-//        TodosEditUI(
-//            todos = DummyData.getTodosEditData(),
-//            onOpen = {}
-//        )
-//    }
+    // DelcomTheme { ... }
 }

@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 data class RequestUserChange (
     val name: String,
     val username: String,
+
+    // [NEW] Tambahan properti untuk mengirimkan pembaruan informasi Tentang
     val about: String? = null
 )
 

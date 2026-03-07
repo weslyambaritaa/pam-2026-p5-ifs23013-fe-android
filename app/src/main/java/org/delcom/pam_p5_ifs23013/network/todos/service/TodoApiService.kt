@@ -2,67 +2,148 @@ package org.delcom.pam_p5_ifs23013.network.todos.service
 
 import okhttp3.MultipartBody
 import org.delcom.pam_p5_ifs23013.network.data.ResponseMessage
-import org.delcom.pam_p5_ifs23013.network.todos.data.*
-import retrofit2.http.*
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthLogin
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthLogout
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthRefreshToken
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestAuthRegister
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestTodo
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChange
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChangePassword
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseAuthLogin
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseAuthRegister
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodo
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoAdd
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoSummary // [NEW] Import class Summary
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodos
+import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseUser
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Part
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface TodoApiService {
+    // ----------------------------------
     // Auth
+    // ----------------------------------
+
+    // Register
     @POST("auth/register")
-    suspend fun postRegister(@Body request: RequestAuthRegister): ResponseMessage<ResponseAuthRegister?>
+    suspend fun postRegister(
+        @Body request: RequestAuthRegister
+    ): ResponseMessage<ResponseAuthRegister?>
 
+    // Login
     @POST("auth/login")
-    suspend fun postLogin(@Body request: RequestAuthLogin): ResponseMessage<ResponseAuthLogin?>
+    suspend fun postLogin(
+        @Body request: RequestAuthLogin
+    ): ResponseMessage<ResponseAuthLogin?>
 
+    // Logout
     @POST("auth/logout")
-    suspend fun postLogout(@Body request: RequestAuthLogout): ResponseMessage<String?>
+    suspend fun postLogout(
+        @Body request: RequestAuthLogout
+    ): ResponseMessage<String?>
 
+    // RefreshToken
     @POST("auth/refresh-token")
-    suspend fun postRefreshToken(@Body request: RequestAuthRefreshToken): ResponseMessage<ResponseAuthLogin?>
+    suspend fun postRefreshToken(
+        @Body request: RequestAuthRefreshToken
+    ): ResponseMessage<ResponseAuthLogin?>
 
+    // ----------------------------------
     // Users
+    // ----------------------------------
+
+    // Ambil informasi profile
     @GET("users/me")
-    suspend fun getUserMe(@Header("Authorization") authToken: String): ResponseMessage<ResponseUser?>
+    suspend fun getUserMe(
+        @Header("Authorization") authToken: String
+    ): ResponseMessage<ResponseUser?>
 
+    // Ubah data profile
     @PUT("users/me")
-    suspend fun putUserMe(@Header("Authorization") authToken: String, @Body request: RequestUserChange): ResponseMessage<String?>
+    suspend fun putUserMe(
+        @Header("Authorization") authToken: String,
+        @Body request: RequestUserChange,
+    ): ResponseMessage<String?>
 
+    // Ubah data kata sandi
     @PUT("users/me/password")
-    suspend fun putUserMePassword(@Header("Authorization") authToken: String, @Body request: RequestUserChangePassword): ResponseMessage<String?>
+    suspend fun putUserMePassword(
+        @Header("Authorization") authToken: String,
+        @Body request: RequestUserChangePassword,
+    ): ResponseMessage<String?>
 
+    // Ubah photo profile
     @Multipart
     @PUT("users/me/photo")
-    suspend fun putUserMePhoto(@Header("Authorization") authToken: String, @Part file: MultipartBody.Part): ResponseMessage<String?>
+    suspend fun putUserMePhoto(
+        @Header("Authorization") authToken: String,
+        @Part file: MultipartBody.Part
+    ): ResponseMessage<String?>
 
+    // ----------------------------------
     // Todos
+    // ----------------------------------
+
+    // [MODIFIED] Ambil semua data todos dengan tambahan pagination & filter
     @GET("todos")
     suspend fun getTodos(
         @Header("Authorization") authToken: String,
         @Query("search") search: String? = null,
-        @Query("page") page: Int = 1,
-        @Query("perPage") perPage: Int = 10,
-        @Query("isDone") isDone: Boolean? = null,
+        @Query("page") page: Int? = null,
+        @Query("perPage") perPage: Int? = null,
+        @Query("filter") filter: String? = null,
         @Query("urgency") urgency: String? = null
     ): ResponseMessage<ResponseTodos?>
 
-    @GET("api/todos/stats") // Pastikan string url ini disesuaikan dengan yang sebelumnya sudah ada
-    suspend fun getTodoStats(
-        @Header("Authorization") token: String
-    ): ResponseMessage<ResponseTodoStats?>
+    // [NEW] Ambil ringkasan (summary) data todos
+    @GET("todos/summary")
+    suspend fun getTodosSummary(
+        @Header("Authorization") authToken: String
+    ): ResponseMessage<ResponseTodoSummary?>
+
+    // Menambahkan data todo
     @POST("todos")
-    suspend fun postTodo(@Header("Authorization") authToken: String, @Body request: RequestTodo): ResponseMessage<ResponseTodoAdd?>
+    suspend fun postTodo(
+        @Header("Authorization") authToken: String,
+        @Body request: RequestTodo
+    ): ResponseMessage<ResponseTodoAdd?>
 
+    // Ambil data todo berdasarkan id
     @GET("todos/{todoId}")
-    suspend fun getTodoById(@Header("Authorization") authToken: String, @Path("todoId") todoId: String): ResponseMessage<ResponseTodo?>
+    suspend fun getTodoById(
+        @Header("Authorization") authToken: String,
+        @Path("todoId") todoId: String
+    ): ResponseMessage<ResponseTodo?>
 
+    // Mengubah data todo
     @PUT("todos/{todoId}")
-    suspend fun putTodo(@Header("Authorization") authToken: String, @Path("todoId") todoId: String, @Body request: RequestTodo): ResponseMessage<String?>
+    suspend fun putTodo(
+        @Header("Authorization") authToken: String,
+        @Path("todoId") todoId: String,
+        @Body request: RequestTodo
+    ): ResponseMessage<String?>
 
+    // Ubah cover todo
     @Multipart
     @PUT("todos/{todoId}/cover")
-    suspend fun putTodoCover(@Header("Authorization") authToken: String, @Path("todoId") todoId: String, @Part file: MultipartBody.Part): ResponseMessage<String?>
+    suspend fun putTodoCover(
+        @Header("Authorization") authToken: String,
+        @Path("todoId") todoId: String,
+        @Part file: MultipartBody.Part
+    ): ResponseMessage<String?>
 
+    // Hapus data todo
     @DELETE("todos/{todoId}")
-    suspend fun deleteTodo(@Header("Authorization") authToken: String, @Path("todoId") todoId: String): ResponseMessage<String?>
-
-
+    suspend fun deleteTodo(
+        @Header("Authorization") authToken: String,
+        @Path("todoId") todoId: String
+    ): ResponseMessage<String?>
 }

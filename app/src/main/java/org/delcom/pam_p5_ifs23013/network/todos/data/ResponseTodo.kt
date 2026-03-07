@@ -4,17 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ResponseTodos (
-    val todos: List<ResponseTodoData>,
-    val total: Long = 0,
-    val page: Int = 1,
-    val perPage: Int = 10
-)
-
-@Serializable
-data class ResponseTodoStats (
-    val total: Long = 0,
-    val completed: Long = 0,
-    val incomplete: Long = 0
+    val todos: List<ResponseTodoData>
 )
 
 @Serializable
@@ -30,7 +20,10 @@ data class ResponseTodoData(
     val description: String,
     val isDone: Boolean = false,
     val cover: String? = null,
-    val urgency: String = "Low",
+
+    // [NEW] Menambahkan properti urgency yang dikirim dari backend
+    val urgency: String = "low",
+
     val createdAt: String = "",
     var updatedAt: String = ""
 )
@@ -38,4 +31,17 @@ data class ResponseTodoData(
 @Serializable
 data class ResponseTodoAdd (
     val todoId: String
+)
+
+// [NEW] Kelas untuk menampung data dari endpoint GET /todos/summary
+@Serializable
+data class ResponseTodoSummary(
+    val summary: ResponseTodoSummaryData
+)
+
+@Serializable
+data class ResponseTodoSummaryData(
+    val total: Long = 0,
+    val selesai: Long = 0,
+    val belumSelesai: Long = 0
 )

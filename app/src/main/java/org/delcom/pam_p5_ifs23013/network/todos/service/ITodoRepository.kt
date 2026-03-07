@@ -27,7 +27,7 @@ interface ITodoRepository {
         urgency: String? = null
     ): ResponseMessage<ResponseTodos?>
 
-    suspend fun getTodoStats(authToken: String): ResponseMessage<ResponseTodoStats?>
+    suspend fun getTodoStats(token: String): ResponseMessage<ResponseTodoStats?>
     suspend fun postTodo(authToken: String, request: RequestTodo): ResponseMessage<ResponseTodoAdd?>
     suspend fun getTodoById(authToken: String, todoId: String): ResponseMessage<ResponseTodo?>
     suspend fun putTodo(authToken: String, todoId: String, request: RequestTodo): ResponseMessage<String?>

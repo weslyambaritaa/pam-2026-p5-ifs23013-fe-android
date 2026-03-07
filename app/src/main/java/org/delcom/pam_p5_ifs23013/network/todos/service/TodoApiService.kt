@@ -44,8 +44,10 @@ interface TodoApiService {
         @Query("urgency") urgency: String? = null
     ): ResponseMessage<ResponseTodos?>
 
-    @GET("todos/stats")
-    suspend fun getTodoStats(@Header("Authorization") token: String): ResponseTodoStats
+    @GET("api/todos/stats") // Pastikan string url ini disesuaikan dengan yang sebelumnya sudah ada
+    suspend fun getTodoStats(
+        @Header("Authorization") token: String
+    ): ResponseMessage<ResponseTodoStats?>
     @POST("todos")
     suspend fun postTodo(@Header("Authorization") authToken: String, @Body request: RequestTodo): ResponseMessage<ResponseTodoAdd?>
 

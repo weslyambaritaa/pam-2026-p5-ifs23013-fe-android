@@ -26,8 +26,9 @@ class TodoRepository(private val apiService: TodoApiService) : ITodoRepository {
         return SuspendHelper.safeApiCall { apiService.getTodos("Bearer $authToken", search, page, perPage, isDone, urgency) }
     }
 
-    override suspend fun getTodoStats(authToken: String): ResponseMessage<ResponseTodoStats?> {
-        return SuspendHelper.safeApiCall { apiService.getTodoStats("Bearer $authToken") }
+    override suspend fun getTodoStats(token: String): ResponseMessage<ResponseTodoStats?> {
+        // Ubah todoApiService menjadi apiService
+        return apiService.getTodoStats(token)
     }
 
     override suspend fun postTodo(authToken: String, request: RequestTodo) = SuspendHelper.safeApiCall { apiService.postTodo("Bearer $authToken", request) }

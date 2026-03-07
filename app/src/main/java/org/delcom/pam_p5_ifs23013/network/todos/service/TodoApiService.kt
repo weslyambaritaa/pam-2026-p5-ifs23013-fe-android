@@ -45,8 +45,7 @@ interface TodoApiService {
     ): ResponseMessage<ResponseTodos?>
 
     @GET("todos/stats")
-    suspend fun getTodoStats(@Header("Authorization") authToken: String): ResponseMessage<ResponseTodoStats?>
-
+    suspend fun getTodoStats(@Header("Authorization") token: String): ResponseTodoStats
     @POST("todos")
     suspend fun postTodo(@Header("Authorization") authToken: String, @Body request: RequestTodo): ResponseMessage<ResponseTodoAdd?>
 
@@ -62,4 +61,6 @@ interface TodoApiService {
 
     @DELETE("todos/{todoId}")
     suspend fun deleteTodo(@Header("Authorization") authToken: String, @Path("todoId") todoId: String): ResponseMessage<String?>
+
+
 }

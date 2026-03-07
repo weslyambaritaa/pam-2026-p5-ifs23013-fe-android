@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 import org.delcom.pam_p5_ifs23013.network.todos.data.RequestTodo
 import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChange
+import org.delcom.pam_p5_ifs23013.network.todos.data.RequestUserChangePassword
 import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoData
 import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseTodoStats
 import org.delcom.pam_p5_ifs23013.network.todos.data.ResponseUserData
@@ -110,6 +111,22 @@ class TodoViewModel @Inject constructor(
         }
     }
 
+    // Tambahan Fitur Update Password
+    fun putUserMePassword(authToken: String, password: String, newPassword: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(userChange = TodoActionUIState.Loading) }
+            _uiState.update { state ->
+                val tmpState = runCatching {
+                    repository.putUserMePassword(authToken, RequestUserChangePassword(newPassword, password))
+                }.fold(
+                    onSuccess = { if (it.status == "success") TodoActionUIState.Success(it.message) else TodoActionUIState.Error(it.message) },
+                    onFailure = { TodoActionUIState.Error(it.message ?: "Unknown error") }
+                )
+                state.copy(userChange = tmpState)
+            }
+        }
+    }
+
     fun putUserMePhoto(authToken: String, file: MultipartBody.Part) {
         viewModelScope.launch {
             _uiState.update { it.copy(userPhotoChange = TodoActionUIState.Loading) }
@@ -132,7 +149,14 @@ class TodoViewModel @Inject constructor(
                 val tmpState = runCatching {
                     repository.getTodoStats(authToken)
                 }.fold(
-                    onSuccess = { if (it.status == "success") StatsUIState.Success(it.data!!) else StatsUIState.Error(it.message) },
+                    onSuccess = {
+                        // Perbaikan: unpack response message
+                        if (it.status == "success" && it.data != null) {
+                            StatsUIState.Success(it.data)
+                        } else {
+                            StatsUIState.Error(it.message)
+                        }
+                    },
                     onFailure = { StatsUIState.Error(it.message ?: "Unknown error") }
                 )
                 state.copy(stats = tmpState)
@@ -269,6 +293,19 @@ class TodoViewModel @Inject constructor(
                 )
                 state.copy(todoDelete = tmpState)
             }
+        }
+    }
+
+    fun resetActionStates() {
+        _uiState.update {
+            it.copy(
+                todoAdd = TodoActionUIState.Loading,
+                todoChange = TodoActionUIState.Loading,
+                todoDelete = TodoActionUIState.Loading,
+                todoChangeCover = TodoActionUIState.Loading,
+                userChange = TodoActionUIState.Loading,
+                userPhotoChange = TodoActionUIState.Loading
+            )
         }
     }
 }

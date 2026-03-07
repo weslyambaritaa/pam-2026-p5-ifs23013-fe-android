@@ -91,6 +91,7 @@ fun UIApp(
             ) { _ ->
                 ProfileScreen(
                     navController = navController,
+                    snackbarHost = snackbarHostState, // <--- Perbaikan disini: Parameter ditambahkan
                     authViewModel = authViewModel,
                     todoViewModel = todoViewModel
                 )
@@ -156,5 +157,4 @@ fun UIApp(
             }
         }
     }
-
 }
